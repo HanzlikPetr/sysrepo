@@ -1009,6 +1009,45 @@ int sr_get_data(sr_session_ctx_t *session, const char *xpath, uint32_t max_depth
         const uint32_t opts, sr_data_t **data);
 
 /**
+ * @brief Retrieve a tree whose root nodes match the provided XPath and apply list pagination.
+ *
+ * Works exactly like ::sr_get_data() but the retrieved data are paginated based on @p params
+ * ([draft-ietf-netconf-list-pagination](https://datatracker.ietf.org/doc/draft-ietf-netconf-list-pagination/)).
+ * Only the "where", "offset", "limit", and "sublist-limit" parameters are currently supported,
+ * the others ("sort-by", "locale", "cursor", and "direction" set to "backwards") are rejected
+ * with ::SR_ERR_UNSUPPORTED. All the lists/leaf-lists selected by @p xpath are paginated,
+ * @p sublist_limit is applied on all the lists/leaf-lists in the returned subtrees. If "limit"
+ * or "sublist-limit" truncated a list or leaf-list, its first returned entry includes the
+ * "ietf-list-pagination:remaining" metadata annotation with the number of the remaining entries.
+ *
+ * If @p params is NULL, no pagination is applied and the behavior is exactly ::sr_get_data().
+ *
+ * The pagination parameters are evaluated on the full subtrees and @p max_depth is applied
+ * only on the returned data. The "where" expression is evaluated with the target entries
+ * as the context nodes and only on the retrieved data, references to nodes outside the
+ * retrieved data evaluate to false. Note that @p xpath "/" selects no data, as in
+ * ::sr_get_data(), so to paginate all the top-level data (e.g. using "sublist-limit"), use `/\asterisk`.
+ *
+ * Required READ access, but if the access check fails, the module data are simply ignored without an error.
+ *
+ * Returned @p data hold CONTEXT READ LOCK.
+ *
+ * @param[in] session Session ([DS](@ref sr_datastore_t)-specific) to use.
+ * @param[in] xpath [XPath](@ref paths) selecting root nodes of subtrees to be retrieved.
+ * @param[in] max_depth Maximum depth of the selected subtrees. 0 is unlimited, 1 will not return any
+ * descendant nodes. If a list should be returned, its keys are always returned as well.
+ * @param[in] timeout_ms Operational callback timeout in milliseconds. If 0, default is used.
+ * @param[in] opts Options overriding default get behaviour.
+ * @param[in] params List pagination parameters, NULL for no pagination.
+ * @param[out] data SR data with connected top-level data trees of all the requested data. NULL if none found.
+ * @return Error code (::SR_ERR_OK on success, ::SR_ERR_NOT_FOUND if xpath is invalid - no nodes will ever match it,
+ * ::SR_ERR_INVAL_ARG if the pagination parameters are invalid or conflicting, ::SR_ERR_UNSUPPORTED if
+ * the pagination parameters are not supported).
+ */
+int sr_listpagination_get_data(sr_session_ctx_t *session, const char *xpath, uint32_t max_depth, uint32_t timeout_ms,
+        const uint32_t opts, const sr_listpagination_params_t *params, sr_data_t **data);
+
+/**
  * @brief Retrieve a single value matching the provided XPath.
  * Data are represented as a single _libyang_ node.
  *

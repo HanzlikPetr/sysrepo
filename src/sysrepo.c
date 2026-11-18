@@ -53,6 +53,7 @@
 #include "shm_mod.h"
 #include "shm_sub.h"
 #include "subscr.h"
+#include "utils/list_pagination.h"
 #include "utils/nacm.h"
 
 static sr_error_info_t *sr_session_notif_buf_stop(sr_session_ctx_t *session);
@@ -3754,6 +3755,67 @@ cleanup:
         sr_release_data(*data);
         *data = NULL;
     }
+    return sr_api_ret(session, err_info);
+}
+
+API int
+sr_listpagination_get_data(sr_session_ctx_t *session, const char *xpath, uint32_t max_depth, uint32_t timeout_ms,
+        const uint32_t opts, const sr_listpagination_params_t *params, sr_data_t **data)
+{
+    sr_error_info_t *err_info = NULL;
+    uint32_t fetch_depth;
+    int rc;
+
+    SR_CHECK_ARG_APIRET(!session || !xpath || !data, session, err_info);
+
+    /* CONTEXT LOCK */
+    if ((err_info = sr_lycc_lock(session->conn, SR_LOCK_READ, 0, __func__))) {
+        return sr_api_ret(session, err_info);
+    }
+
+    /* check list pagination parameters */
+    err_info = sr_lp_validate_params(sr_yang_ctx.ly_ctx, xpath, params);
+
+    /* CONTEXT UNLOCK */
+    sr_lycc_unlock(session->conn, SR_LOCK_READ, 0, __func__);
+
+    if (err_info) {
+        return sr_api_ret(session, err_info);
+    }
+
+    /* if pagination is used, the data are retrieved with unlimited depth so that the parameters
+     * can be evaluated on the full entries, the depth is trimmed afterwards */
+    fetch_depth = params ? 0 : max_depth;
+
+    /* read all the data using the standard API, pagination is applied on the result afterwards */
+    rc = sr_get_data(session, xpath, fetch_depth, timeout_ms, opts, data);
+    if (rc != SR_ERR_OK) {
+        /* session error already set */
+        return rc;
+    }
+
+    if (params) {
+        /* CONTEXT LOCK */
+        if ((err_info = sr_lycc_lock(session->conn, SR_LOCK_READ, 0, __func__))) {
+            return sr_api_ret(session, err_info);
+        }
+
+        /* apply list pagination on the result */
+        err_info = sr_lp_apply_pagination(*data, xpath, max_depth, params);
+
+        /* CONTEXT UNLOCK */
+        sr_lycc_unlock(session->conn, SR_LOCK_READ, 0, __func__);
+
+        if (err_info) {
+            sr_release_data(*data);
+            *data = NULL;
+        } else if (*data && !(*data)->tree) {
+            /* all the data were filtered out */
+            sr_release_data(*data);
+            *data = NULL;
+        }
+    }
+
     return sr_api_ret(session, err_info);
 }
 

@@ -217,6 +217,34 @@ typedef struct {
 } sr_data_t;
 
 /**
+ * @brief Direction of traversing the result set of a paginated list.
+ */
+typedef enum {
+    SR_LP_FORWARDS,              /**< Sorted order (default). */
+    SR_LP_BACKWARDS              /**< Reverse of the sorted order (not supported yet). */
+} sr_lp_direction_t;
+
+/**
+ * @brief List pagination parameters for ::sr_listpagination_get_data().
+ *
+ * Implements the parameters of ietf-netconf-list-pagination.
+ * All the parameters are optional, zero/NULL value means not present. String parameters are not
+ * duplicated so they must be valid for the whole duration of the API call.
+ */
+typedef struct {
+    const char *where;            /**< XPath 1.0 expression selecting the list entries to be returned. */
+    const char *sort_by;          /**< Node-id of the member of the entries to sort the entries by. */
+    const char *locale;           /**< Locale used for collation when sorting, requires @p sort_by. */
+    sr_lp_direction_t direction;  /**< Direction of traversing the sorted entries. */
+    uint32_t offset;              /**< Number of entries to skip. */
+    uint32_t limit;               /**< Maximum number of entries returned, 0 for unlimited. */
+    const char *cursor;           /**< Opaque cursor of an entry to start from. Exclusive with @p where,
+                                       @p sort_by, @p locale, @p direction, and @p offset. */
+    uint32_t sublist_limit;       /**< Maximum number of entries of any descendant list/leaf-list,
+                                       0 for unlimited. */
+} sr_listpagination_params_t;
+
+/**
  * @brief Possible types of a data element stored in the sysrepo datastore.
  */
 typedef enum {

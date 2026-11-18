@@ -268,6 +268,12 @@ sr_ly_ctx_new(struct ly_ctx **ly_ctx)
         goto cleanup;
     }
 
+    /* list pagination metadata annotations, always available in the context */
+    if (!ly_ctx_load_module(*ly_ctx, "ietf-list-pagination", "2026-10-30", NULL)) {
+        sr_errinfo_new_ly(&err_info, SR_ERR_LY);
+        goto cleanup;
+    }
+
     if (!ly_ctx_load_module(*ly_ctx, "ietf-factory-default", "2020-08-31", factory_default_features)) {
         sr_errinfo_new_ly(&err_info, SR_ERR_LY);
         goto cleanup;
@@ -908,6 +914,23 @@ sr_lyd_new_meta(struct lyd_node *parent, const struct lys_module *mod, const cha
     sr_ly_log_setup();
 
     if (lyd_new_meta(NULL, parent, mod, name, value, 0, NULL)) {
+        sr_errinfo_new_ly(&err_info, SR_ERR_LY);
+        goto cleanup;
+    }
+
+cleanup:
+    sr_ly_log_revert();
+    return err_info;
+}
+
+sr_error_info_t *
+sr_lyd_unlink_tree(struct lyd_node *node)
+{
+    sr_error_info_t *err_info = NULL;
+
+    sr_ly_log_setup();
+
+    if (lyd_unlink_tree(node)) {
         sr_errinfo_new_ly(&err_info, SR_ERR_LY);
         goto cleanup;
     }

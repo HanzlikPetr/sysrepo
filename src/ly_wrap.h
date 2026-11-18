@@ -368,6 +368,14 @@ sr_error_info_t *sr_lyd_new_meta(struct lyd_node *parent, const struct lys_modul
         const char *value);
 
 /**
+ * @brief Unlink a data node with its subtree.
+ *
+ * @param[in] node Node to unlink.
+ * @return err_info, NULL on success.
+ */
+sr_error_info_t *sr_lyd_unlink_tree(struct lyd_node *node);
+
+/**
  * @brief Try to create a new metadata from an attribute.
  *
  * @param[in] ctx Context to use.
